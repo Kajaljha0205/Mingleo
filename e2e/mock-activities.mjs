@@ -127,19 +127,31 @@ export function handleActivityRpc(fn, args, s, people, viewerRow, viewerInterest
   switch (fn) {
     case "activities_feed": {
       const rows = s.list
-        .filter((a) => a.host !== "u1" && a.status === "open" && phase(a) === "open" && !people.blocked.has(a.host))
-        .filter((a) => a.distance_km <= radius)
-        .filter((a) => viewerInterestIds.includes(a.interest_id))
-        .filter((a) => people.connected.has(a.host) || a.visibility === "connections_and_nearby")
-        .sort((x, y) => Date.parse(x.starts_at) - Date.parse(y.starts_at))
+        .filter((a) => a.status === "open" && phase(a) === "open")
+        .filter((a) => {
+          if (a.host === "u1") return true;
+          if (people.blocked.has(a.host)) return false;
+          if (a.distance_km > radius) return false;
+          if (!viewerInterestIds.includes(a.interest_id)) return false;
+          return people.connected.has(a.host) || a.visibility === "connections_and_nearby";
+        })
+        .sort(
+          (x, y) =>
+            Number(y.host === "u1") - Number(x.host === "u1") ||
+            Date.parse(x.starts_at) - Date.parse(y.starts_at) ||
+            x.distance_km - y.distance_km,
+        )
         .map((a) => {
           const h = who(a.host, viewerRow);
+          const isMine = a.host === "u1";
           return {
-            id: a.id, section: people.connected.has(a.host) ? "people" : "nearby", interest_id: a.interest_id, title: a.title,
+            id: a.id,
+            section: isMine ? "mine" : people.connected.has(a.host) ? "people" : "nearby",
+            interest_id: a.interest_id, title: a.title,
             host_id: a.host, host_first_name: h.first_name, host_photo_path: h.photo_path, starts_at: a.starts_at,
             ends_at: a.ends_at, area_name: a.area_name, distance_km: a.distance_km, participant_limit: a.limit,
             going: goingOf(s, a.id), visibility: a.visibility,
-            viewer_state: mine(a.id) ? effective(mine(a.id)) : "none",
+            viewer_state: isMine ? "host" : mine(a.id) ? effective(mine(a.id)) : "none",
           };
         });
       return [200, s.enabled ? rows : []];

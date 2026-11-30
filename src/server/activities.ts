@@ -10,7 +10,7 @@ export type Person = { id: string; firstName: string; photoUrl: string | null };
 
 export type ActivitySummary = {
   id: string;
-  section: "people" | "nearby";
+  section: "mine" | "people" | "nearby";
   interest: Interest;
   title: string;
   host: Person;

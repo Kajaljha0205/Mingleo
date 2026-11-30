@@ -83,7 +83,7 @@ async function profile(id: string) {
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(STUBS);
-  for (const f of ["0001_onboarding.sql", "0002_grants.sql", "0003_delete_underage.sql", "0004_discover.sql", "0005_activities.sql", "0006_feed_viewer_state.sql", "0007_feed_people_radius.sql", "0008_chat.sql", "0009_seen_live.sql", "0010_search.sql", "0011_inbox_profile.sql", "0012_settings.sql", "0013_feed_my_interests.sql"]) {
+  for (const f of ["0001_onboarding.sql", "0002_grants.sql", "0003_delete_underage.sql", "0004_discover.sql", "0005_activities.sql", "0006_feed_viewer_state.sql", "0007_feed_people_radius.sql", "0008_chat.sql", "0009_seen_live.sql", "0010_search.sql", "0011_inbox_profile.sql", "0012_settings.sql", "0013_feed_my_interests.sql", "0014_feed_my_activities.sql"]) {
     await db.exec(sql(`migrations/${f}`));
   }
 }, 60_000);
@@ -374,25 +374,38 @@ async function notificationTypes(userId: string) {
 }
 
 describe("activities feed (ST-090, §10 rules 5 & 7)", () => {
-  it("From your people & Nearby: only activities matching my interests within my radius; Nearby excludes connections-only", async () => {
+  it("My activities on top by date; Connections & Nearby clubbed by time then distance (matching my interests & radius)", async () => {
     const me = await addUser("Me", HSR, [1, 2]);
     const friend = await addUser("Friend", KORAMANGALA, [2, 9]);
     const stranger = await addUser("Stranger", KORAMANGALA, [1]);
     await connectUsers(me, friend);
 
-    await createActivity(friend, { title: "Friend swim", interest: 2, where: KORAMANGALA, visibility: "connections" });
+    await createActivity(friend, { title: "Friend swim", interest: 2, where: KORAMANGALA, visibility: "connections", startsIn: "2 days" });
     await createActivity(friend, { title: "Friend other interest", interest: 9, where: KORAMANGALA, visibility: "connections" });
     await createActivity(friend, { title: "Friend too far", interest: 2, where: INDIRANAGAR });
     await createActivity(stranger, { title: "Nearby doubles", interest: 1, where: KORAMANGALA, startsIn: "1 day" });
+    await createActivity(stranger, { title: "Closer at same time", interest: 1, where: HSR, startsIn: "2 days" });
     await createActivity(stranger, { title: "Not my interest", interest: 3, where: KORAMANGALA });
     await createActivity(stranger, { title: "Connections only", interest: 1, visibility: "connections" });
     await createActivity(stranger, { title: "Too far", interest: 1, where: INDIRANAGAR });
-    await createActivity(me, { title: "Mine" });
+    await createActivity(me, { title: "Mine later", interest: 3, startsIn: "5 days" });
+    await createActivity(me, { title: "Mine sooner", interest: 1, startsIn: "3 days" });
+
+    // Align the two "2 days" activities to the exact same starts_at so distance breaks the tie.
+    await db.query(`alter table public.activities disable trigger activities_locked`);
+    await db.query(
+      `update public.activities set starts_at = (select starts_at from public.activities where title = 'Friend swim')
+       where title = 'Closer at same time'`,
+    );
+    await db.query(`alter table public.activities enable trigger activities_locked`);
 
     await as(me);
     const rows = await feed();
     expect(rows.map((r) => [r.section, r.title])).toEqual([
+      ["mine", "Mine sooner"],
+      ["mine", "Mine later"],
       ["nearby", "Nearby doubles"],
+      ["nearby", "Closer at same time"],
       ["people", "Friend swim"],
     ]);
     expect(Object.keys(rows[0])).not.toEqual(expect.arrayContaining(["lat"]));
@@ -1389,14 +1402,14 @@ describe("dev seed", () => {
     expect((await profile(meera.id))!.mutual).toHaveLength(2);
   });
 
-  it("demo activities fill both S10 sections and give real users one hosted activity with requests", async () => {
+  it("demo activities fill mine, connections and nearby sections and give real users one hosted activity with requests", async () => {
     const real = await addUser("Real", HSR, [1, 6, 8]);
     await db.exec(sql("seed/dev_seed.sql"));
     await db.exec(sql("seed/dev_activities.sql"));
     await db.exec(sql("seed/dev_activities.sql")); // re-runnable
     await as(real);
     const rows = await feed();
-    expect(new Set(rows.map((r) => r.section))).toEqual(new Set(["people", "nearby"]));
+    expect(new Set(rows.map((r) => r.section))).toEqual(new Set(["mine", "people", "nearby"]));
     const mine = (await db.query<{ id: string }>(`select id from public.activities where host_id = $1`, [real])).rows;
     expect(mine).toHaveLength(1);
     expect((await manage(mine[0].id))!.requests.length).toBeGreaterThan(0);

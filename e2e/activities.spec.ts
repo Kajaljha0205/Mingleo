@@ -22,21 +22,26 @@ test.describe("S10 Activities home", () => {
     );
     await expect(page.getByRole("link", { name: "Create activity" })).toHaveAttribute("href", "/activities/new");
 
-    const people = page.getByRole("list", { name: "From your people" });
-    await expect(people.getByTestId("activity-card")).toHaveText([/Nandi Hills sunrise hike/]);
-    const nearby = page.getByRole("list", { name: "Nearby activities" });
-    // Soonest first; Full still shows; other interests and my own activity don't.
-    await expect(nearby.getByTestId("activity-card")).toHaveText([/Sunrise trek.*Full/, /Saturday morning doubles/, /Coffee exploration/]);
-    await expect(page.getByText("From people you're not connected with yet. Hosts approve each request.")).toBeVisible();
-    await expect(page.getByRole("link", { name: "See all" })).toHaveAttribute("href", "/search/activities?from=people");
+    const mine = page.getByRole("list", { name: "My activities" });
+    await expect(mine.getByTestId("activity-card")).toHaveText([/Hosting.*Poker Night.*Hosted by you/]);
+    const nearby = page.getByRole("list", { name: "Activities near you" });
+    // Clubbed Connections + Nearby, sorted by time then distance, with badges differentiating them.
+    await expect(nearby.getByTestId("activity-card")).toHaveText([
+      /Nearby.*Sunrise trek.*Full/,
+      /Nearby.*Saturday morning doubles/,
+      /Nearby.*Coffee exploration/,
+      /Connection.*Nandi Hills sunrise hike/,
+    ]);
+    await expect(page.getByText("From your connections and people nearby, sorted by time and distance. Hosts approve each request.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "See all" })).toHaveAttribute("href", "/search/activities");
 
     const filters = page.getByRole("navigation", { name: "Filter by interest" });
-    await expect(filters.getByRole("link")).toHaveText(["All", "Badminton", "Hiking", "Cafe exploration"]);
+    await expect(filters.getByRole("link")).toHaveText(["All", "Badminton", "Poker", "Hiking", "Cafe exploration"]);
     await filters.getByRole("link", { name: "Badminton" }).click();
     await expect(page).toHaveURL("/activities?interest=badminton");
     await expect(filters.getByRole("link", { name: "Badminton" })).toHaveAttribute("aria-current", "true");
     await expect(page.getByTestId("count-line")).toHaveText("1 Badminton activity near you this week");
-    await expect(page.getByText("None of your connections have a Badminton activity this week.")).toBeVisible();
+    await expect(page.getByText("You aren't hosting any upcoming Badminton activities yet.", { exact: false })).toBeVisible();
     await expect(nearby.getByTestId("activity-card")).toHaveCount(1);
 
     await nearby.getByTestId("activity-card").click();
@@ -45,7 +50,7 @@ test.describe("S10 Activities home", () => {
 
   test("request to join straight from a card", async ({ page }) => {
     await page.goto("/activities");
-    const nearby = page.getByRole("list", { name: "Nearby activities" });
+    const nearby = page.getByRole("list", { name: "Activities near you" });
     // Full activities have no button.
     await expect(nearby.getByTestId("activity-card").filter({ hasText: "Sunrise trek" }).getByRole("button")).toHaveCount(0);
     const card = nearby.getByTestId("activity-card").filter({ hasText: "Saturday morning doubles" });
@@ -60,12 +65,12 @@ test.describe("S10 Activities home", () => {
     await expect(card.getByText("Requested · waiting for Meera")).toBeVisible();
   });
 
-  test("both sections respect the discovery radius", async ({ page }) => {
+  test("near you respects the discovery radius while My activities still shows", async ({ page }) => {
     await seedOnboardedWithPeople(2);
     await page.goto("/activities");
     // Connections' activities are 3.7 and 4.1 km away; nearby ones 2.5–3.6 km.
-    await expect(page.getByText("None of your connections have an activity this week.")).toBeVisible();
-    await expect(page.getByText("No activities nearby right now.", { exact: false })).toBeVisible();
+    await expect(page.getByRole("list", { name: "My activities" }).getByTestId("activity-card")).toHaveCount(1);
+    await expect(page.getByText("No activities near you right now.", { exact: false })).toBeVisible();
     await expect(page.getByTestId("count-line")).toHaveText("0 activities near you this week");
   });
 
@@ -288,7 +293,7 @@ for (const w of widths) {
       await page.goto("/activities");
       await expect(page.getByTestId("activity-card").first()).toBeVisible();
       await checkChrome(page, w);
-      expect(await columns(page, "Nearby activities")).toBe(w.cols);
+      expect(await columns(page, "Activities near you")).toBe(w.cols);
       const row = page.getByRole("navigation", { name: "Filter by interest" }).getByRole("list");
       const wraps = await row.evaluate((el) => getComputedStyle(el).flexWrap);
       expect(wraps).toBe(w.mobile ? "nowrap" : "wrap");

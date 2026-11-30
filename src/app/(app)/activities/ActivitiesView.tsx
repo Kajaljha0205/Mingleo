@@ -9,6 +9,7 @@ import { buttonClasses } from "@/components/ui/Button";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { Grid3 } from "@/components/ui/Grid";
 import { LocationSelector } from "@/components/ui/LocationSelector";
+import { StatusPill } from "@/components/ui/StatusPill";
 import { activityHref, showsJoinAction } from "@/lib/activity";
 import type { ActivitySummary } from "@/server/activities";
 import { CardJoinButton } from "./CardJoinButton";
@@ -51,10 +52,14 @@ export function ActivitiesView({
   const interest = params.get("interest");
   const selected = present.find((i) => i.slug === interest) ?? null;
   const shown = selected ? feed.filter((a) => a.interest.id === selected.id) : feed;
-  const people = shown.filter((a) => a.section === "people");
-  const nearby = shown.filter((a) => a.section === "nearby");
+  const mine = shown
+    .filter((a) => a.section === "mine")
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  const others = shown
+    .filter((a) => a.section !== "mine")
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.distanceKm - b.distanceKm);
   // Q-09: the feed shows everything upcoming; the count line covers the next 7 days.
-  const thisWeek = shown.filter((a) => Date.parse(a.startsAt) - nowMs < WEEK_MS).length;
+  const thisWeek = others.filter((a) => Date.parse(a.startsAt) - nowMs < WEEK_MS).length;
   const noun = thisWeek === 1 ? "activity" : "activities";
 
   function choose(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
@@ -98,42 +103,53 @@ export function ActivitiesView({
         }))}
       />
 
-      <section aria-labelledby="people-heading" className="mt-7">
+      <section aria-labelledby="mine-heading" className="mt-7">
         <div className="mb-3.5 flex items-baseline justify-between gap-4">
-          <h2 id="people-heading" className="font-display text-[22px] leading-7 font-bold">
-            From your people
+          <h2 id="mine-heading" className="font-display text-[22px] leading-7 font-bold">
+            My activities
           </h2>
-          {/* Q-18: S19 pre-filtered to connections' activities. */}
           <Link
-            href="/search/activities?from=people"
+            href="/profile"
             className="shrink-0 rounded-input text-[16px] font-semibold text-blue-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-600"
           >
-            See all
+            Manage in profile
           </Link>
         </div>
-        {people.length ? (
-          <Cards activities={people} userId={userId} label="From your people" />
+        {mine.length ? (
+          <Cards activities={mine} userId={userId} label="My activities" />
         ) : (
           <SectionEmpty>
-            None of your connections have {selected ? `a ${selected.name}` : "an"} activity this week.
+            You aren&apos;t hosting any upcoming {selected ? `${selected.name} ` : ""}activities yet.{" "}
+            <Link href="/activities/new" className="font-semibold text-blue-700 underline underline-offset-4">
+              Create one
+            </Link>{" "}
+            to get people together.
           </SectionEmpty>
         )}
       </section>
 
       <section aria-labelledby="nearby-heading" className="mt-9">
         <div className="mb-3.5 flex flex-col gap-1 md:flex-row md:items-baseline md:justify-between md:gap-4">
-          <h2 id="nearby-heading" className="font-display text-[22px] leading-7 font-bold">
-            Nearby activities
-          </h2>
-          <p className="text-[15px] leading-[22px] text-slate">
-            From people you&apos;re not connected with yet. Hosts approve each request.
-          </p>
+          <div>
+            <h2 id="nearby-heading" className="font-display text-[22px] leading-7 font-bold">
+              Activities near you
+            </h2>
+            <p className="mt-0.5 text-[15px] leading-[22px] text-slate">
+              From your connections and people nearby, sorted by time and distance. Hosts approve each request.
+            </p>
+          </div>
+          <Link
+            href="/search/activities"
+            className="shrink-0 rounded-input text-[16px] font-semibold text-blue-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-600"
+          >
+            See all
+          </Link>
         </div>
-        {nearby.length ? (
-          <Cards activities={nearby} userId={userId} label="Nearby activities" />
+        {others.length ? (
+          <Cards activities={others} userId={userId} label="Activities near you" />
         ) : (
           <SectionEmpty>
-            No {selected ? `${selected.name} ` : ""}activities nearby right now.{" "}
+            No {selected ? `${selected.name} ` : ""}activities near you right now.{" "}
             <Link href="/activities/new" className="font-semibold text-blue-700 underline underline-offset-4">
               Create one
             </Link>{" "}
@@ -145,6 +161,12 @@ export function ActivitiesView({
   );
 }
 
+function sectionBadge(section: ActivitySummary["section"]) {
+  if (section === "mine") return <StatusPill variant="host">Hosting</StatusPill>;
+  if (section === "people") return <StatusPill variant="positive">Connection</StatusPill>;
+  return <StatusPill variant="full">Nearby</StatusPill>;
+}
+
 function Cards({ activities, userId, label }: { activities: ActivitySummary[]; userId: string; label: string }) {
   return (
     <Grid3 label={label}>
@@ -153,6 +175,8 @@ function Cards({ activities, userId, label }: { activities: ActivitySummary[]; u
           <ActivityCard
             activity={a}
             href={activityHref(a, userId)}
+            badge={sectionBadge(a.section)}
+            hostLabel={a.section === "mine" ? "Hosted by you" : undefined}
             action={
               showsJoinAction(a) && (
                 <CardJoinButton

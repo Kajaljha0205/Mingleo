@@ -21,7 +21,9 @@ export default function ActivitiesPage() {
 async function Activities() {
   const { supabase, userId, profile } = await requireOnboarded();
   const catalogue = await loadInterests(supabase);
-  const feed = (await loadFeed(supabase, catalogue)).filter((a) => profile.interestIds.includes(a.interest.id));
+  const feed = (await loadFeed(supabase, catalogue)).filter(
+    (a) => a.section === "mine" || profile.interestIds.includes(a.interest.id),
+  );
   const now = new Date();
 
   // Chips: All + each interest present in the current results (catalogue order).
