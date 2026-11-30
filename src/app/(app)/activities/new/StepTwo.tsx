@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
-import { CalendarPlus, Globe, Lock, MapPin, Minus, Plus } from "lucide-react";
+import { CalendarPlus, ChevronDown, Globe, Lock, MapPin, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/FormField";
 import { IconButton } from "@/components/ui/IconButton";
@@ -138,21 +138,19 @@ export function StepTwo({ catalogue, host }: Props) {
             </label>
             {d.date && errors.date && <p className="mt-2 text-[13px] font-semibold text-danger">{errors.date}</p>}
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <TextField
+              <TimeSelect
                 id="activity-start"
                 label="Starts"
-                type="time"
                 required
                 value={d.start}
-                onChange={(e) => change({ start: e.target.value })}
+                onChange={(v) => change({ start: v })}
                 error={d.start ? errors.start : undefined}
               />
-              <TextField
+              <TimeSelect
                 id="activity-end"
                 label="Ends (optional)"
-                type="time"
                 value={d.end}
-                onChange={(e) => change({ end: e.target.value })}
+                onChange={(v) => change({ end: v })}
                 error={d.end ? errors.end : undefined}
               />
             </div>
@@ -236,6 +234,76 @@ export function StepTwo({ catalogue, host }: Props) {
         </>
       }
     />
+  );
+}
+
+const TIME_OPTIONS = Array.from({ length: 96 }, (_, i) => {
+  const h = Math.floor(i / 4);
+  const m = (i % 4) * 15;
+  const value = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  const h12 = h % 12 || 12;
+  const period = h < 12 ? "AM" : "PM";
+  return { value, label: `${h12}:${String(m).padStart(2, "0")} ${period}` };
+});
+
+function TimeSelect({
+  id,
+  label,
+  required = false,
+  value,
+  onChange,
+  error,
+}: {
+  id: string;
+  label: string;
+  required?: boolean;
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="text-[13px] font-bold text-charcoal">
+        {label}
+      </label>
+      <div className="relative">
+        <select
+          id={id}
+          required={required}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className={`h-[54px] w-full appearance-none rounded-input border bg-white pr-10 pl-4 text-[16px] focus:border-blue-600 focus:outline-[1.5px] focus:-outline-offset-1 focus:outline-blue-600 ${
+            value ? "font-medium text-charcoal" : "font-normal text-slate"
+          } ${error ? "border-danger" : "border-border-input"}`}
+        >
+          {required ? (
+            <option value="" disabled>
+              Select time
+            </option>
+          ) : (
+            <option value="">None</option>
+          )}
+          {TIME_OPTIONS.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          size={18}
+          strokeWidth={1.8}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-slate"
+        />
+      </div>
+      {error && (
+        <p id={`${id}-error`} className="text-[13px] font-semibold text-danger">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

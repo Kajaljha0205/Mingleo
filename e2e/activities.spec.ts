@@ -175,10 +175,10 @@ test.describe("S12–S13 Create activity", () => {
     await page.getByRole("option", { name: "HSR Layout" }).click();
     await page.getByLabel("Venue or exact address (optional)").fill("Flat 4B");
     await page.getByRole("group", { name: "When" }).getByRole("button").nth(2).click();
-    await page.getByLabel("Starts").fill("19:00");
-    await page.getByLabel("Ends (optional)").fill("18:00");
+    await page.getByLabel("Starts").selectOption("19:00");
+    await page.getByLabel("Ends (optional)").selectOption("18:00");
     await expect(page.getByText("End time must be after the start.")).toBeVisible();
-    await page.getByLabel("Ends (optional)").fill("");
+    await page.getByLabel("Ends (optional)").selectOption("");
     await page.getByRole("button", { name: "More people" }).click();
     await expect(page.getByTestId("preview").filter({ visible: true })).toContainText("1/6");
     await expect(page.getByTestId("preview").filter({ visible: true })).toContainText("5 spots left");
