@@ -102,21 +102,88 @@ union all
 select s.id, g, 'participant', 'accepted', now() from seed_activities s, unnest(s.going) g
 on conflict (activity_id, user_id) do nothing;
 
--- One hosted activity per real user, to try S14 (Kabir + Meera waiting, Rohan going).
-with real_users as (
-  select u.id from public.users u
+-- One varied hosted activity per real user, to try S14 (Kabir + Meera waiting, Rohan going).
+-- Each real user gets a different activity from the rotation (trek, movies, cafe, UNO, poker, etc.).
+drop table if exists seed_host_templates;
+create temporary table seed_host_templates (
+  idx int primary key, interest smallint, title text, description text, address text,
+  day_offset int, start_hour numeric, lim smallint
+);
+
+insert into seed_host_templates values
+  (0, 6,  'Skandagiri sunrise trek',
+   'Early carpool out of the city, cloud views at the summit, and breakfast on the way back.',
+   'Pickup at main junction', 3, 4.5, 5),
+  (1, 12, 'Ramayana movie night',
+   'Catching the evening show together and grabbing dinner nearby afterwards.',
+   'PVR IMAX', 4, 19.5, 5),
+  (2, 8,  'Weekend cafe exploration',
+   'Trying two third-wave roasteries and a bakery in one relaxed morning.',
+   'Third Wave Coffee', 5, 10.5, 5),
+  (3, 12, 'Avengers: Doomsday IMAX',
+   'Center-row seats for the evening IMAX show. Meeting 20 mins early for snacks.',
+   'Cinepolis IMAX', 6, 18.5, 5),
+  (4, 4,  'UNO & board games night',
+   'UNO, Codenames, and snacks at a cosy table. Beginners welcome!',
+   'Board game cafe', 7, 19.0, 6),
+  (5, 3,  'Poker Night',
+   'Friendly low-stakes Texas Hold''em. Beginners welcome, I''ll explain the rules.',
+   'Flat 4B, 27th Main', 5, 19.0, 5),
+  (6, 1,  'Evening badminton doubles',
+   'Two courts booked for 90 minutes, friendly intermediate games.',
+   'Indoor Badminton Arena', 2, 19.0, 4),
+  (7, 14, 'Weekend food crawl',
+   'Sampling local favourites, chaat, and desserts across three stops.',
+   'Main market street', 8, 18.5, 5);
+
+-- If an earlier run created duplicate "Poker Night" rows for every real user, diversify them in place.
+alter table public.activities disable trigger activities_locked;
+with ranked as (
+  select u.id as user_id, ((row_number() over (order by u.id) - 1) % 8)::int as idx
+  from public.users u
   join auth.users a on a.id = u.id and coalesce(a.raw_app_meta_data ->> 'provider', '') <> 'seed'
   where u.onboarding_completed_at is not null
-    and not exists (select 1 from public.activities x where x.host_id = u.id and x.title = 'Poker Night')
+)
+update public.activities act
+set interest_id = t.interest,
+    title = t.title,
+    description = t.description,
+    address = t.address,
+    starts_at = (date_trunc('day', now() at time zone 'Asia/Kolkata') + make_interval(days => t.day_offset)
+      + make_interval(mins => (t.start_hour * 60)::int)) at time zone 'Asia/Kolkata',
+    participant_limit = t.lim
+from ranked r
+join seed_host_templates t on t.idx = r.idx
+where act.host_id = r.user_id
+  and act.title = 'Poker Night'
+  and act.address = 'Flat 4B, 27th Main';
+alter table public.activities enable trigger activities_locked;
+
+with ranked as (
+  select u.id as user_id, ((row_number() over (order by u.id) - 1) % 8)::int as idx
+  from public.users u
+  join auth.users a on a.id = u.id and coalesce(a.raw_app_meta_data ->> 'provider', '') <> 'seed'
+  where u.onboarding_completed_at is not null
+),
+real_users as (
+  select r.user_id as id, r.idx from ranked r
+  where not exists (
+    select 1 from public.activities x
+    where x.host_id = r.user_id
+      and x.title in (select title from seed_host_templates)
+  )
 ),
 created as (
   insert into public.activities (host_id, interest_id, title, description, area_name, city, address, lat, lng,
     starts_at, participant_limit, visibility)
-  select r.id, 3, 'Poker Night', 'Friendly low-stakes Texas Hold''em. Beginners welcome, I''ll explain the rules.',
-    coalesce(u.area_name, 'HSR Layout'), 'Bengaluru', 'Flat 4B, 27th Main', coalesce(u.lat, 12.9116), coalesce(u.lng, 77.6474),
-    (date_trunc('day', now() at time zone 'Asia/Kolkata') + interval '5 days 19 hours') at time zone 'Asia/Kolkata',
-    5, 'connections_and_nearby'
-  from real_users r join public.users u on u.id = r.id
+  select r.id, t.interest, t.title, t.description,
+    coalesce(u.area_name, 'HSR Layout'), 'Bengaluru', t.address, coalesce(u.lat, 12.9116), coalesce(u.lng, 77.6474),
+    (date_trunc('day', now() at time zone 'Asia/Kolkata') + make_interval(days => t.day_offset)
+      + make_interval(mins => (t.start_hour * 60)::int)) at time zone 'Asia/Kolkata',
+    t.lim, 'connections_and_nearby'
+  from real_users r
+  join public.users u on u.id = r.id
+  join seed_host_templates t on t.idx = r.idx
   returning id, host_id
 )
 insert into public.participations (activity_id, user_id, role, status, requested_at, decided_at)
@@ -128,4 +195,5 @@ select c.id, '00000000-0000-4000-8000-000000000003', 'participant', 'requested',
 union all
 select c.id, '00000000-0000-4000-8000-000000000001', 'participant', 'requested', now() - interval '1 hour', null from created c;
 
+drop table if exists seed_host_templates;
 drop table if exists seed_activities;

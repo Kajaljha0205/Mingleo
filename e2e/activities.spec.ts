@@ -32,7 +32,6 @@ test.describe("S10 Activities home", () => {
       /Nearby.*Coffee exploration/,
       /Connection.*Nandi Hills sunrise hike/,
     ]);
-    await expect(page.getByText("From your connections and people nearby, sorted by time and distance. Hosts approve each request.")).toBeVisible();
     await expect(page.getByRole("link", { name: "See all" })).toHaveAttribute("href", "/search/activities");
 
     const filters = page.getByRole("navigation", { name: "Filter by interest" });

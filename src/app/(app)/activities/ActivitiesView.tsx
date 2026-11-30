@@ -129,15 +129,10 @@ export function ActivitiesView({
       </section>
 
       <section aria-labelledby="nearby-heading" className="mt-9">
-        <div className="mb-3.5 flex flex-col gap-1 md:flex-row md:items-baseline md:justify-between md:gap-4">
-          <div>
-            <h2 id="nearby-heading" className="font-display text-[22px] leading-7 font-bold">
-              Activities near you
-            </h2>
-            <p className="mt-0.5 text-[15px] leading-[22px] text-slate">
-              From your connections and people nearby, sorted by time and distance. Hosts approve each request.
-            </p>
-          </div>
+        <div className="mb-3.5 flex items-baseline justify-between gap-4">
+          <h2 id="nearby-heading" className="font-display text-[22px] leading-7 font-bold">
+            Activities near you
+          </h2>
           <Link
             href="/search/activities"
             className="shrink-0 rounded-input text-[16px] font-semibold text-blue-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-600"
