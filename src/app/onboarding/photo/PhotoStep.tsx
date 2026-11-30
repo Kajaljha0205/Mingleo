@@ -117,10 +117,6 @@ export function PhotoStep({
           Just you, face clearly visible
         </li>
         <li className="flex items-center gap-3">
-          <Check size={18} strokeWidth={1.8} className="text-sage-text" aria-label="Do" />
-          Good light, no sunglasses
-        </li>
-        <li className="flex items-center gap-3">
           <X size={18} strokeWidth={1.8} className="text-danger" aria-label="Avoid" />
           No group shots or logos
         </li>
