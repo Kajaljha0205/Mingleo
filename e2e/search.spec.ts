@@ -18,7 +18,7 @@ test.describe("S18 Search people", () => {
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Search" }).click();
     await expect(page).toHaveURL("/search/people");
     await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
-    await expect(page.getByText("Find people and activities with plain filters. No ranking tricks.")).toBeVisible();
+    await expect(page.getByText("Find people and activities")).toBeVisible();
     await expect(input(page)).toHaveAttribute("placeholder", "Name or interest, e.g. poker");
     const seg = page.getByRole("navigation", { name: "Search for" });
     await expect(seg.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");

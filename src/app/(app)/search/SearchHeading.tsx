@@ -5,7 +5,7 @@ export function SearchHeading() {
       <h1 className="font-display text-[30px] leading-9 font-extrabold tracking-[-0.02em] lg:text-[40px] lg:leading-[48px]">
         Search
       </h1>
-      <p className="mt-1 text-[16px] leading-6 text-slate">Find people and activities with plain filters. No ranking tricks.</p>
+      <p className="mt-1 text-[16px] leading-6 text-slate">Find people and activities</p>
     </div>
   );
 }
